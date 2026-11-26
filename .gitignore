@@ -2,6 +2,9 @@
 
 .playwright-mcp
 
+# memoria local de subagentes (memory: local)
+.claude/agent-memory-local/
+
 # dependencies
 /node_modules
 /.pnp

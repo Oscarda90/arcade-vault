@@ -35,6 +35,10 @@ Env vars: ver `.env.example` (copiar a `.env.local`). Resend: `RESEND_API_KEY`, 
 - `/spec-impl` — implementa un spec aprobado (crea la rama, implementa, actualiza status).
 - `/nuevo-juego` — skill propio (`.claude/skills/nuevo-juego/`): genera `specs/NN-<juego>-jugable.md` para añadir un juego jugable (motor + fila en `public.games` + leaderboard). No escribe código; luego `/spec-impl`. Refs: `references/contrato-integracion.md`, `references/portar-referencia.md`, plantilla en `assets/plantilla-spec.md`.
 
+## Agents
+
+- `@game-planner` — subagente (`.claude/agents/game-planner.md`) que planifica y decide qué juego encaja en la plataforma. Memoria local (`.claude/agent-memory-local/game-planner/`, fuera de git) con lo sugerido antes; mantiene el ToDo `references/games-suggestions-todo.md`. No escribe specs ni código: su siguiente paso es `/nuevo-juego <id>`.
+
 ## MCP
 
 `.mcp.json` configura el MCP de Supabase (proyecto remoto). Usarlo para inspeccionar tablas, logs y advisors; los cambios de esquema van siempre como migración en `supabase/migrations/` (no SQL suelto en remoto).
@@ -69,4 +73,4 @@ Env vars: ver `.env.example` (copiar a `.env.local`). Resend: `RESEND_API_KEY`, 
 - Contrato en `types.ts`: `EngineFactory(canvas, callbacks) → GameEngine` (`pause/resume/restart/end/destroy`); callbacks `onStats` (solo al cambiar), `onStateChange`, `onGameOver`. `EngineStats`: `score`, `lives?`, `level?`, `extras?` (stats propias del HUD).
 - `registry.ts`: mapa `id → { factory, startLabel, controls, initialStats }`. El id coincide con `public.games.id`.
 - `components/game-canvas.tsx` monta el motor en `<canvas>`; `components/game-player.tsx` pinta HUD/overlay/pausa/modal genéricos desde el registro y llama a `submitScore`. Un juego nuevo no debería tocar estos componentes ni `types.ts`.
-- Añadir juego: `/nuevo-juego` → spec → motor en `lib/engines/<juego>.ts` + entrada en registry + migración que pone `playable = true` en su fila.
+- Añadir juego: (opcional) `@game-planner` decide cuál → `/nuevo-juego` → spec → motor en `lib/engines/<juego>.ts` + entrada en registry + migración que pone `playable = true` en su fila.
