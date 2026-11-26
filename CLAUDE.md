@@ -40,6 +40,7 @@ Env vars: ver `.env.example` (copiar a `.env.local`). Resend: `RESEND_API_KEY`, 
 
 - `@game-planner` — subagente (`.claude/agents/game-planner.md`) que planifica y decide qué juego encaja en la plataforma. Memoria local (`.claude/agent-memory-local/game-planner/`, fuera de git) con lo sugerido antes; mantiene el ToDo `references/games-suggestions-todo.md`. No escribe specs ni código: su siguiente paso es `/nuevo-juego <id>`.
 - `@game-jam` — subagente trabajador (`.claude/agents/game-jam.md`): dado tema + enfoque, diseña un juego original y escribe su spec completo (formato SPEC 07–09) en `specs/game-jam/<game-id>/spec.md`. Normalmente lo lanza `/game-jam`; no escribe código.
+- `@skin-designer` — subagente (`.claude/agents/skin-designer.md`) que audita y configura skins de canvas: todo juego jugable tiene ≥3 (`clasico` default = look actual, `neon`, `retro`), con contraste verificado en oscuro. Contrato en `lib/engines/skins.ts` (`PALETTES: Record<SkinId, Palette>` por motor, `setSkin`), selector + `localStorage` por juego en el reproductor. **Implementa directo** (código + lint/build).
 
 ## MCP
 

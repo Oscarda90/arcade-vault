@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useReducer, useRef, useState, useSyncExternalStore, useTransition, type MouseEvent } from "react";
+import { Fragment, type ReactNode, useEffect, useReducer, useRef, useState, useSyncExternalStore, useTransition, type MouseEvent } from "react";
 import { submitScore, type ScoreErrorCode } from "@/app/juegos/actions";
 import { GameCanvas, type GameCanvasHandle } from "@/components/game-canvas";
 import { getEngine, type EngineEntry } from "@/lib/engines/registry";
+import { SKIN_LABELS, type SkinId } from "@/lib/engines/skins";
 import type { EngineState, EngineStats } from "@/lib/engines/types";
 import type { Game } from "@/lib/games";
 import { useSession } from "@/lib/session";
+import { useGameSkin } from "@/lib/use-game-skin";
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
 
@@ -57,14 +59,47 @@ function HudStats({ name, score, lives, level, extras = [] }: EngineStats & { na
   );
 }
 
-function PausedOverlay() {
+/** Selector de skin del canvas (overlays de inicio y pausa). */
+function SkinPicker({
+  skins,
+  value,
+  onChange,
+}: {
+  skins: readonly SkinId[];
+  value: SkinId;
+  onChange: (id: SkinId) => void;
+}) {
+  return (
+    <div className="skin-picker" role="group" aria-label="Skin del juego">
+      <span className="skin-picker-label mono">SKIN</span>
+      {skins.map((id) => (
+        <button
+          key={id}
+          type="button"
+          className="btn skin-btn"
+          aria-pressed={id === value}
+          onClick={(e) => {
+            onChange(id);
+            // blur(): que Espacio vaya al juego y no repita el clic.
+            e.currentTarget.blur();
+          }}
+        >
+          {SKIN_LABELS[id]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PausedOverlay({ children }: { children?: ReactNode }) {
   return (
     <div className="crt-content z-[5] bg-black/60">
-      <div>
+      <div className="flex flex-col items-center">
         <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
         <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
           PULSA REANUDAR PARA CONTINUAR
         </div>
+        {children && <div className="mt-6">{children}</div>}
       </div>
     </div>
   );
@@ -182,6 +217,10 @@ function EnginePlayer({ game, entry }: { game: Game; entry: EngineEntry }) {
   const [over, setOver] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
   const hasKeyboard = useHasFinePointer();
+  const [skin, setSkin] = useGameSkin(game.id);
+  const skinPicker = entry.skins && entry.skins.length > 1 && (
+    <SkinPicker skins={entry.skins} value={skin} onChange={setSkin} />
+  );
 
   const paused = engineState === "paused";
 
@@ -236,6 +275,7 @@ function EnginePlayer({ game, entry }: { game: Game; entry: EngineEntry }) {
           <GameCanvas
             ref={engine}
             factory={entry.factory}
+            skin={entry.skins ? skin : undefined}
             onStats={setStats}
             onStateChange={onStateChange}
             onGameOver={onGameOver}
@@ -262,11 +302,12 @@ function EnginePlayer({ game, entry }: { game: Game; entry: EngineEntry }) {
                     ))}
                   </tbody>
                 </table>
+                {skinPicker}
                 {!hasKeyboard && <div className="pixel keyboard-warning">REQUIERE TECLADO</div>}
               </div>
             </div>
           )}
-          {paused && <PausedOverlay />}
+          {paused && <PausedOverlay>{skinPicker}</PausedOverlay>}
         </div>
         <CrtBottom game={game} />
       </div>

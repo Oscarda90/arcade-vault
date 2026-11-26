@@ -4,20 +4,93 @@
 import type {
   EngineCallbacks,
   EngineFactory,
+  EngineOptions,
   EngineState,
   EngineStats,
   GameEngine,
 } from "./types";
 import { statsEqual } from "./stats";
+import { DEFAULT_SKIN, hexToRgb, type SkinId } from "./skins";
 
-// ── Paleta neón (mismos valores que los tokens de app/globals.css) ────────────
-const COLOR_SHIP = "#00f5ff"; // --cyan
-const COLOR_FLAME = "#f5ff00"; // --yellow
-const COLOR_BULLET = "#f5ff00"; // --yellow
-const COLOR_ASTEROID = "#ff006e"; // --magenta
-const COLOR_POWERUP = "#00ff88"; // --green
-const COLOR_BG = "#000";
-const GLOW = 12;
+// ── Skins (contrato en ./skins.ts) ────────────────────────────────────────────
+interface Palette {
+  bg: string;
+  ship: string;
+  flame: string;
+  bullet: string;
+  asteroid: string;
+  powerUp: string;
+  /** texto "3x" dentro del power-up */
+  powerUpText: string;
+  /** relleno del rombo del power-up; null = solo contorno */
+  powerUpFill: string | null;
+  /** shadowBlur de nave, llama, rocas y power-up (0 = sin glow) */
+  glow: number;
+  /** shadowBlur de balas y partículas (0 = sin glow) */
+  glowSecondary: number;
+  /** grosor de trazo de nave y rocas */
+  lineWidth: number;
+  /** grosor de trazo del rombo del power-up */
+  powerUpLineWidth: number;
+  lineJoin: CanvasLineJoin;
+  /** balas y partículas como píxeles cuadrados en vez de círculos/trazos */
+  pixel: boolean;
+}
+
+const PALETTES: Record<SkinId, Palette> = {
+  // Look original: tokens de app/globals.css, glow solo en objetos principales.
+  clasico: {
+    bg: "#000000",
+    ship: "#00f5ff", // --cyan
+    flame: "#f5ff00", // --yellow
+    bullet: "#f5ff00", // --yellow
+    asteroid: "#ff006e", // --magenta
+    powerUp: "#00ff88", // --green
+    powerUpText: "#00ff88",
+    powerUpFill: null,
+    glow: 12,
+    glowSecondary: 0,
+    lineWidth: 1.5,
+    powerUpLineWidth: 2,
+    lineJoin: "round",
+    pixel: false,
+  },
+  // Mismos tonos llevados al extremo: más luminosos, glow intenso también en balas.
+  neon: {
+    bg: "#000000",
+    ship: "#5cfaff",
+    flame: "#fbff6b",
+    bullet: "#fbff6b",
+    asteroid: "#ff2e8c",
+    powerUp: "#3dffa5",
+    powerUpText: "#3dffa5",
+    powerUpFill: null,
+    glow: 22,
+    glowSecondary: 8,
+    lineWidth: 2,
+    powerUpLineWidth: 2.5,
+    lineJoin: "round",
+    pixel: false,
+  },
+  // Monitor de fósforo ámbar: una familia de color, sin glow, trazos rectos y píxeles.
+  // Entidades por luminancia: balas > nave > power-up (con relleno) > llama > rocas.
+  retro: {
+    bg: "#0b0803",
+    ship: "#ffcc66",
+    flame: "#ff9f1a",
+    bullet: "#fff0c8",
+    asteroid: "#c8841c",
+    powerUp: "#ffb52e",
+    powerUpText: "#ffdf9e",
+    powerUpFill: "#2a1a04",
+    glow: 0,
+    glowSecondary: 0,
+    lineWidth: 2,
+    powerUpLineWidth: 2,
+    lineJoin: "miter",
+    pixel: true,
+  },
+};
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 const W = 800;
@@ -57,14 +130,10 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const randInt = (min: number, max: number) => Math.floor(rand(min, max + 1));
 
-function hexToRgb(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
-}
-
 export const createAsteroids: EngineFactory = (
   canvas: HTMLCanvasElement,
   cb: EngineCallbacks,
+  opts?: EngineOptions,
 ): GameEngine => {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D no disponible");
@@ -75,6 +144,8 @@ export const createAsteroids: EngineFactory = (
   canvas.width = W * dpr;
   canvas.height = H * dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  let pal: Palette = PALETTES[opts?.skin ?? DEFAULT_SKIN];
 
   // ── Input ───────────────────────────────────────────────────────────────────
   const keys: Record<string, boolean> = {};
@@ -117,10 +188,19 @@ export const createAsteroids: EngineFactory = (
     }
 
     draw() {
-      ctx.fillStyle = COLOR_BULLET;
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.save();
+      ctx.fillStyle = pal.bullet;
+      ctx.shadowColor = pal.bullet;
+      ctx.shadowBlur = pal.glowSecondary;
+      if (pal.pixel) {
+        const s = this.radius * 2;
+        ctx.fillRect(Math.round(this.x - this.radius), Math.round(this.y - this.radius), s, s);
+      } else {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
   }
 
@@ -177,11 +257,11 @@ export const createAsteroids: EngineFactory = (
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.rot);
-      ctx.strokeStyle = COLOR_ASTEROID;
-      ctx.shadowColor = COLOR_ASTEROID;
-      ctx.shadowBlur = GLOW;
-      ctx.lineWidth = 1.5;
-      ctx.lineJoin = "round";
+      ctx.strokeStyle = pal.asteroid;
+      ctx.shadowColor = pal.asteroid;
+      ctx.shadowBlur = pal.glow;
+      ctx.lineWidth = pal.lineWidth;
+      ctx.lineJoin = pal.lineJoin;
       ctx.beginPath();
       ctx.moveTo(this.verts[0][0], this.verts[0][1]);
       for (let i = 1; i < this.verts.length; i++)
@@ -222,17 +302,22 @@ export const createAsteroids: EngineFactory = (
       if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
       const pulse = 0.85 + Math.sin(performance.now() / 150) * 0.15;
       ctx.save();
-      ctx.shadowColor = COLOR_POWERUP;
-      ctx.shadowBlur = GLOW;
+      ctx.shadowColor = pal.powerUp;
+      ctx.shadowBlur = pal.glow;
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(Math.PI / 4);
-      ctx.strokeStyle = COLOR_POWERUP;
-      ctx.lineWidth = 2;
       const r = this.radius * pulse;
+      if (pal.powerUpFill) {
+        ctx.fillStyle = pal.powerUpFill;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+      }
+      ctx.strokeStyle = pal.powerUp;
+      ctx.lineWidth = pal.powerUpLineWidth;
+      ctx.lineJoin = pal.lineJoin;
       ctx.strokeRect(-r, -r, r * 2, r * 2);
       ctx.restore();
-      ctx.fillStyle = COLOR_POWERUP;
+      ctx.fillStyle = pal.powerUpText;
       ctx.font = "bold 12px monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -317,11 +402,11 @@ export const createAsteroids: EngineFactory = (
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.angle);
-      ctx.strokeStyle = COLOR_SHIP;
-      ctx.shadowColor = COLOR_SHIP;
-      ctx.shadowBlur = GLOW;
-      ctx.lineWidth = 1.5;
-      ctx.lineJoin = "round";
+      ctx.strokeStyle = pal.ship;
+      ctx.shadowColor = pal.ship;
+      ctx.shadowBlur = pal.glow;
+      ctx.lineWidth = pal.lineWidth;
+      ctx.lineJoin = pal.lineJoin;
 
       // Silueta clásica: triángulo con muesca trasera
       ctx.beginPath();
@@ -338,8 +423,8 @@ export const createAsteroids: EngineFactory = (
         ctx.moveTo(-8, -4);
         ctx.lineTo(-8 - rand(6, 14), 0);
         ctx.lineTo(-8, 4);
-        ctx.strokeStyle = COLOR_FLAME;
-        ctx.shadowColor = COLOR_FLAME;
+        ctx.strokeStyle = pal.flame;
+        ctx.shadowColor = pal.flame;
         ctx.stroke();
       }
 
@@ -379,17 +464,24 @@ export const createAsteroids: EngineFactory = (
 
     draw() {
       const alpha = this.ttl / this.life;
-      ctx.strokeStyle = `rgba(${this.rgb},${alpha.toFixed(2)})`;
+      const color = `rgba(${this.rgb},${alpha.toFixed(2)})`;
+      if (pal.pixel) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(this.x) - 1, Math.round(this.y) - 1, 2, 2);
+        return;
+      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = pal.glowSecondary;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(this.x, this.y);
       ctx.lineTo(this.x - this.vx * 0.05, this.y - this.vy * 0.05);
       ctx.stroke();
+      ctx.restore();
     }
   }
-
-  const RGB_SHIP = hexToRgb(COLOR_SHIP);
-  const RGB_ASTEROID = hexToRgb(COLOR_ASTEROID);
 
   // ── Estado del juego ────────────────────────────────────────────────────────
   let ship = new Ship();
@@ -481,7 +573,7 @@ export const createAsteroids: EngineFactory = (
   }
 
   function killShip() {
-    explode(ship.x, ship.y, 14, RGB_SHIP);
+    explode(ship.x, ship.y, 14, hexToRgb(pal.ship));
     ship.dead = true;
     lives--;
     if (lives <= 0) {
@@ -554,7 +646,7 @@ export const createAsteroids: EngineFactory = (
           b.dead = true;
           a.dead = true;
           score += POINTS[a.size];
-          explode(a.x, a.y, a.size * 5, RGB_ASTEROID);
+          explode(a.x, a.y, a.size * 5, hexToRgb(pal.asteroid));
           newAsteroids.push(...a.split());
           if (!powerUpSpawned) {
             killsSinceSpawn++;
@@ -586,7 +678,7 @@ export const createAsteroids: EngineFactory = (
 
   // ── Draw ────────────────────────────────────────────────────────────────────
   function draw() {
-    ctx.fillStyle = COLOR_BG;
+    ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
 
     particles.forEach((p) => p.draw());
@@ -633,6 +725,12 @@ export const createAsteroids: EngineFactory = (
   function end() {
     if (destroyed || state === "gameover") return;
     goGameOver();
+  }
+
+  /** Solo reasigna la paleta: el loop redibuja cada frame (también en pausa). */
+  function setSkin(id: SkinId) {
+    if (destroyed) return;
+    pal = PALETTES[id] ?? PALETTES[DEFAULT_SKIN];
   }
 
   // ── Listeners de ventana ────────────────────────────────────────────────────
@@ -689,5 +787,5 @@ export const createAsteroids: EngineFactory = (
   emitStats();
   rafId = requestAnimationFrame(loop);
 
-  return { pause, resume, restart, end, destroy };
+  return { pause, resume, restart, end, destroy, setSkin };
 };

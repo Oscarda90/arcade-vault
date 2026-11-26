@@ -1,3 +1,5 @@
+import type { SkinId } from "./skins";
+
 export type EngineState = "ready" | "playing" | "dead" | "paused" | "gameover";
 
 /** Stat propia de un juego que el HUD pinta tras NIVEL (LÍNEAS, 3X…). */
@@ -40,9 +42,21 @@ export interface GameEngine {
   end(): void;
   /** cancela rAF, quita listeners; idempotente */
   destroy(): void;
+  /**
+   * Cambia la paleta en caliente; no reinicia ni altera estado/puntaje.
+   * Opcional mientras haya motores sin migrar al contrato de skins
+   * (el registro marca los que lo soportan con `EngineEntry.skins`).
+   */
+  setSkin?(id: SkinId): void;
+}
+
+export interface EngineOptions {
+  /** omitido → DEFAULT_SKIN */
+  skin?: SkinId;
 }
 
 export type EngineFactory = (
   canvas: HTMLCanvasElement,
   cb: EngineCallbacks,
+  opts?: EngineOptions,
 ) => GameEngine;
