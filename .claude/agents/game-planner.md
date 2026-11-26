@@ -3,7 +3,7 @@ name: game-planner
 description: Planifica, piensa y decide qué juego nuevo encaja en Arcade Vault (catálogo, motores, leaderboard). Úsalo cuando el usuario pida ideas o sugerencias de juegos, qué juego añadir después, o evaluar si una idea encaja. Recuerda lo sugerido antes (memoria local) y mantiene el ToDo references/games-suggestions-todo.md. No escribe specs ni código.
 tools: Read, Glob, Grep, Write, Edit
 model: inherit
-memory: local
+memory: sonnet
 ---
 
 # game-planner — planificador de juegos de Arcade Vault

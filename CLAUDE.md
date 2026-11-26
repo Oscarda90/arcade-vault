@@ -34,10 +34,12 @@ Env vars: ver `.env.example` (copiar a `.env.local`). Resend: `RESEND_API_KEY`, 
 - `/spec` — redacta un spec nuevo (plantilla `.claude/skills/spec/template.md`). De [Klerith/fernando-skills](https://github.com/Klerith/fernando-skills), registrado en `skills-lock.json`; copia también en `.agents/skills/`.
 - `/spec-impl` — implementa un spec aprobado (crea la rama, implementa, actualiza status).
 - `/nuevo-juego` — skill propio (`.claude/skills/nuevo-juego/`): genera `specs/NN-<juego>-jugable.md` para añadir un juego jugable (motor + fila en `public.games` + leaderboard). No escribe código; luego `/spec-impl`. Refs: `references/contrato-integracion.md`, `references/portar-referencia.md`, plantilla en `assets/plantilla-spec.md`.
+- `/game-jam <tema>` — skill propio (`.claude/skills/game-jam/`): lanza 3 agentes `@game-jam` en paralelo (enfoques acción / puzzle / reflejos) que escriben 3 specs de juegos distintos en `specs/game-jam/<game-id>/spec.md` (Borrador). Promocionar el elegido a `specs/NN-<id>-jugable.md` antes de `/spec-impl`.
 
 ## Agents
 
 - `@game-planner` — subagente (`.claude/agents/game-planner.md`) que planifica y decide qué juego encaja en la plataforma. Memoria local (`.claude/agent-memory-local/game-planner/`, fuera de git) con lo sugerido antes; mantiene el ToDo `references/games-suggestions-todo.md`. No escribe specs ni código: su siguiente paso es `/nuevo-juego <id>`.
+- `@game-jam` — subagente trabajador (`.claude/agents/game-jam.md`): dado tema + enfoque, diseña un juego original y escribe su spec completo (formato SPEC 07–09) en `specs/game-jam/<game-id>/spec.md`. Normalmente lo lanza `/game-jam`; no escribe código.
 
 ## MCP
 
