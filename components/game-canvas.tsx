@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import type { SkinId } from "@/lib/engines/skins";
 import type { EngineCallbacks, EngineFactory, GameEngine } from "@/lib/engines/types";
 
 export interface GameCanvasHandle {
@@ -12,6 +13,8 @@ export interface GameCanvasHandle {
 
 interface GameCanvasProps extends EngineCallbacks {
   factory: EngineFactory;
+  /** skin de canvas; cambiarla llama a `engine.setSkin()` sin recrear el motor */
+  skin?: SkinId;
   ref?: Ref<GameCanvasHandle>;
 }
 
@@ -20,10 +23,12 @@ interface GameCanvasProps extends EngineCallbacks {
  * destruye al desmontar (o al ocultarse por Activity); sobrevive a re-renders
  * porque los callbacks se leen desde una ref.
  */
-export function GameCanvas({ factory, onStats, onStateChange, onGameOver, ref }: GameCanvasProps) {
+export function GameCanvas({ factory, skin, onStats, onStateChange, onGameOver, ref }: GameCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const callbacksRef = useRef<EngineCallbacks>({ onStats, onStateChange, onGameOver });
+  // La skin inicial se lee al crear el motor; los cambios posteriores van por setSkin.
+  const skinRef = useRef(skin);
 
   // Mantiene los callbacks al día sin recrear el motor.
   useEffect(() => {
@@ -37,13 +42,19 @@ export function GameCanvas({ factory, onStats, onStateChange, onGameOver, ref }:
       onStats: (s) => callbacksRef.current.onStats(s),
       onStateChange: (s) => callbacksRef.current.onStateChange(s),
       onGameOver: (score) => callbacksRef.current.onGameOver(score),
-    });
+    }, { skin: skinRef.current });
     engineRef.current = engine;
     return () => {
       engine.destroy();
       if (engineRef.current === engine) engineRef.current = null;
     };
   }, [factory]);
+
+  // Cambio de skin en caliente: no reinicia la partida.
+  useEffect(() => {
+    skinRef.current = skin;
+    if (skin) engineRef.current?.setSkin?.(skin);
+  }, [skin]);
 
   useImperativeHandle(
     ref,

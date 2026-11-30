@@ -2,6 +2,7 @@ import { createAsteroids } from "./asteroids";
 import { createBreakout } from "./breakout";
 import { createSnake } from "./snake";
 import { createTetris } from "./tetris";
+import { SKIN_IDS, type SkinId } from "./skins";
 import type { EngineFactory, EngineStats } from "./types";
 
 /** Todo lo que el reproductor necesita de un juego: motor, overlay de inicio y HUD inicial. */
@@ -10,6 +11,11 @@ export interface EngineEntry {
   startLabel: string;
   controls: { keys: string[]; action: string }[];
   initialStats: EngineStats;
+  /**
+   * Skins de canvas que soporta el motor (implementa `setSkin`). Omitido → el
+   * reproductor no muestra selector (motor aún sin migrar al contrato de skins).
+   */
+  skins?: readonly SkinId[];
 }
 
 export const ENGINES: Partial<Record<string, EngineEntry>> = {
@@ -23,6 +29,7 @@ export const ENGINES: Partial<Record<string, EngineEntry>> = {
       { keys: ["P", "ESC"], action: "PAUSA" },
     ],
     initialStats: { score: 0, lives: 3, level: 1, extras: [] },
+    skins: SKIN_IDS,
   },
   caida: {
     factory: createTetris,

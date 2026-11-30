@@ -62,6 +62,7 @@ Reglas que el spec debe exigir (todas vienen de SPEC 05 y evitan bugs ya vistos)
 - **`visibilitychange`** → `pause()` si `playing`/`dead`.
 - **`destroy()` idempotente**: cancela rAF y quita todos los listeners (StrictMode monta dos veces).
 - **Paleta neón** con los mismos hex que los tokens de `app/globals.css`: `--cyan #00f5ff`, `--magenta #ff006e`, `--yellow #f5ff00`, `--green #00ff88`, fondo `#000`. Glow con `shadowBlur` solo en los objetos principales. El spec incluye una tabla elemento → color como la de SPEC 05.
+- **Skins**: todo motor define `const PALETTES: Record<SkinId, Palette>` (`lib/engines/skins.ts`) con al menos `clasico` (default = paleta neón anterior), `neon` y `retro`, acepta `opts.skin` en la factory e implementa `setSkin(id)` sin reiniciar la partida. Cero colores literales fuera de `PALETTES`. Cada skin cumple modo oscuro: fondo luminancia ≤ 0.03, entidades ≥ 3:1, texto en canvas ≥ 4.5:1. El spec incluye la tabla elemento → color de las 3 skins; tras implementar, lanzar `@skin-designer` para auditar. (Si `lib/engines/skins.ts` aún no existe, `@skin-designer` crea la infraestructura primero.)
 
 ## 4. Entrada en el catálogo (migración)
 
